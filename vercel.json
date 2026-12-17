@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "regions": ["sin1"],
+  "crons": [
+    { "path": "/api/cron/dispatch", "schedule": "0 1 * * *" },
+    { "path": "/api/cron/recover",  "schedule": "*/30 * * * *" }
+  ]
+}
