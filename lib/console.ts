@@ -25,7 +25,8 @@ export type TasksBody = {
   run_id: string;
   ui: "normal";
   source: "collector";
-  tasks: Array<{ prompt_key: string; cloro_task_id: string }>;
+  /** turn1 / turn2 は cloro に実際に送った文言（console が回答ごとに記録する。ADR-0004） */
+  tasks: Array<{ prompt_key: string; cloro_task_id: string; turn1: string | null; turn2: string | null }>;
 };
 
 export type ResultBody = {

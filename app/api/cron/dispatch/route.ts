@@ -1,6 +1,6 @@
 import { isCronAuthorized, unauthorized } from "@/lib/auth";
 import { createTask } from "@/lib/cloro";
-import { getPrompts, postTasks } from "@/lib/console";
+import { getPrompts, postTasks, type TasksBody } from "@/lib/console";
 import { requireEnv } from "@/lib/env";
 import { errorMessage, KEY_PATTERN, makeRunId, mapLimit } from "@/lib/util";
 
@@ -50,11 +50,17 @@ export async function GET(req: Request) {
       return createTask(p, webhookUrl, `${runId}__${p.prompt_key}`);
     });
 
-    const tasks: Array<{ prompt_key: string; cloro_task_id: string }> = [];
+    const tasks: TasksBody["tasks"] = [];
     let failed = 0;
     for (const r of results) {
       if (r.value) {
-        tasks.push({ prompt_key: r.item.prompt_key, cloro_task_id: r.value });
+        // 依頼したときの文言を一緒に記録する（後で質問の文言を直しても、この回に送った文言が残る）
+        tasks.push({
+          prompt_key: r.item.prompt_key,
+          cloro_task_id: r.value,
+          turn1: r.item.turn1?.trim() || null,
+          turn2: r.item.turn2?.trim() || null,
+        });
       } else {
         failed++;
         console.error(`[dispatch] run_id=${runId} prompt_key=${r.item.prompt_key} 依頼に失敗: ${errorMessage(r.error)}`);

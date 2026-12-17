@@ -1,7 +1,7 @@
 # chatgpt-ads-collector 仕様書
 
 - 最終更新: 2026-12-17
-- 関連: [ADR-0002](adr/0002-dedicated-vercel-and-github-account.md) / [ADR-0003](adr/0003-cloro-async-webhook.md)（いずれも原本は chatgpt-ads-console）
+- 関連: [ADR-0002](adr/0002-dedicated-vercel-and-github-account.md) / [ADR-0003](adr/0003-cloro-async-webhook.md)（いずれも原本は chatgpt-ads-console）。質問の管理は console の ADR-0004
 
 ## 1. 概要
 
@@ -12,7 +12,7 @@ cloro（ChatGPT の回答を取得する外部サービス）の非同期方式�
 
 | 用語 | 定義 |
 |------|------|
-| 質問（prompt） | console に登録された質問のセット。`prompt_key`（例: `N1_X`）で識別し、1問目（turn1）と2問目（turn2）、国（country）を持つ |
+| 質問（prompt） | console に登録された質問のセット。`prompt_key`（例: `N1_X`）で識別し、1問目（turn1）と2問目（turn2）、国（country）を持つ。追加・文言の修正・停止は console の管理画面（`/admin/targets`）で行う |
 | 実行（run） | 収集1回分。`run_id` は dispatch を始めた日本時間の `YYYYMMDD_HHMM`（例: `20261217_1000`） |
 | タスク（task） | 1つの実行の中で、1つの質問について cloro に出した非同期の依頼。cloro のタスクID（`cloro_task_id`）を持つ |
 | 回収（recover） | Webhook が届かなかった・送信に失敗したタスクを、cloro に状態を問い合わせて取り直すこと |
@@ -42,7 +42,7 @@ cloro（ChatGPT の回答を取得する外部サービス）の非同期方式�
 
 1. 認証（3章）
 2. `run_id` を日本時間の現在時刻で作る
-3. console の `GET /api/ingest/prompts` で質問一覧（`active=true` のもの）を取得。**0件なら** ログを出して `{ "ok": true, "tasks": 0 }` で終了
+3. console の `GET /api/ingest/prompts` で質問一覧（`active=true` で、属する監視対象が停止中でないもの）を取得。**0件なら** ログを出して `{ "ok": true, "tasks": 0 }` で終了
    - URL に `?prompt_key=B1_X`（カンマ区切りで複数可）がある場合は、その質問だけを対象にする（手動テスト用。Vercel Cron は付けないので全問）
    - 指定した `prompt_key` が有効な質問一覧に1つでも無い場合は、何も依頼せず **400** と `{ "ok": false, "error": "有効な質問に見つかりません: …" }`
 4. 質問ごとに cloro に非同期の依頼を出す。**同時に出すのは5件まで**
@@ -51,7 +51,7 @@ cloro（ChatGPT の回答を取得する外部サービス）の非同期方式�
    - turn1・turn2 のどちらかが空の場合は、空でない方だけを送る。両方空なら依頼失敗
    - `prompt_key` が英数字・`_`・`-` の1〜100文字でない場合は依頼失敗
 5. 依頼に失敗した質問はログ（`[dispatch] ... 依頼に失敗`）を出して残りを続ける。失敗分は console に登録しない
-6. 依頼できた分（1件以上）を console の `POST /api/ingest/tasks` に送る
+6. 依頼できた分（1件以上）を console の `POST /api/ingest/tasks` に送る。このとき質問ごとに **依頼で送った turn1・turn2**（前後の空白を除いたもの。空なら null）も送る。console はこれを回答ごとに記録するので、後で管理画面で文言を直しても、その回に送った文言が残る
 7. 応答: `{ "ok": true, "run_id": "…", "requested": 依頼できた件数, "failed": 失敗件数 }`
 
 エラー時:
@@ -134,8 +134,8 @@ cloro はタスクが **COMPLETED または FAILED** になったときに、タ
 | いつ | API | 本文 |
 |------|------|------|
 | dispatch の開始時 | GET `/api/ingest/prompts` | — |
-| dispatch の依頼後 | POST `/api/ingest/tasks` | `{ run_id, ui: "normal", source: "collector", tasks: [{ prompt_key, cloro_task_id }] }` |
-| Webhook・回収で結果を得たとき | POST `/api/ingest/cloro` | `{ run_id, ui: "normal", source: "collector", prompt: {質問の全項目}, result: cloro の response }` |
+| dispatch の依頼後 | POST `/api/ingest/tasks` | `{ run_id, ui: "normal", source: "collector", tasks: [{ prompt_key, cloro_task_id, turn1, turn2 }] }` |
+| Webhook・回収で結果を得たとき | POST `/api/ingest/cloro` | `{ run_id, ui: "normal", source: "collector", prompt: {質問の全項目}, result: cloro の response }`。console は登録済みの質問を `prompt` で上書きしない |
 | recover の開始時 | GET `/api/ingest/pending?hours=24` | — |
 
 - cloro の `response` をそのまま console の `result` に入れる（形の変換はしない）
@@ -157,7 +157,7 @@ cloro はタスクが **COMPLETED または FAILED** になったときに、タ
 - DB を持たない。依頼の記録・結果の保存は console が行う
 - cloro で失敗したタスク（FAILED・期限切れ）は、console に failed を記録する API が無いため **console 上は `queued` のまま** 残る。失敗はこのアプリのログ（Vercel の Runtime Logs）でだけ分かる
 - 作成から24時間を過ぎたタスクは cloro から削除されるため回収できない（recover も24時間以内のタスクだけを見る）
-- 質問の追加・変更・停止は console 側のデータ（prompts テーブル）で行う。このアプリには質問を持たない
+- 質問の追加・変更・停止は console の管理画面（`/admin/targets`）で行う。このアプリには質問を持たない
 - Webhook の正当性は URL の secret だけで確認している（cloro の署名は未使用）。URL はログ等に残る可能性があるため、漏れた場合は `CLORO_WEBHOOK_SECRET` を差し替える（差し替え前に出した依頼の Webhook は 401 になり、回収で拾われる）
 - 2問セットを非同期で依頼したときの `response` は、1問ごとに1要素の配列（1問目・2問目の順）で返ることを 2026-12-17 の実呼び出し（run_id `20261217_1540`、B1_X）で確認済み。各要素は `model`・`text`・`sources`・`entities`・`ads`・`citationPills` などを持つ
 - `model` は cloro から `null` で返ることがある（上の実呼び出しでも2問とも null）。その場合 console の `responses.model` も空になる
