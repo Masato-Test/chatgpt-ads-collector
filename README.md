@@ -77,4 +77,10 @@ curl.exe -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron
 curl.exe -H "Authorization: Bearer <CRON_SECRET>" https://<本番URL>/api/cron/dispatch
 ```
 
+質問を指定して、その分だけ依頼する（テスト用。カンマ区切りで複数可。`active=true` の質問だけ指定できる）:
+
+```powershell
+curl.exe -H "Authorization: Bearer <CRON_SECRET>" "https://<本番URL>/api/cron/dispatch?prompt_key=B1_X"
+```
+
 回収だけを動かす場合は `/api/cron/recover`。結果は Vercel の Logs（`[dispatch]` `[webhook]` `[recover]` で始まる行）と console の画面で確認する。

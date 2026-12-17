@@ -16,7 +16,25 @@ export async function GET(req: Request) {
 
   try {
     const runId = makeRunId();
-    const prompts = await getPrompts();
+    let prompts = await getPrompts();
+
+    // ?prompt_key=B1_X（カンマ区切りで複数可）を付けると、その質問だけを依頼する（テスト用）。cron は付けないので全問
+    const only = (new URL(req.url).searchParams.get("prompt_key") ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (only.length > 0) {
+      const missing = only.filter((k) => !prompts.some((p) => p.prompt_key === k));
+      if (missing.length > 0) {
+        return Response.json(
+          { ok: false, error: `有効な質問に見つかりません: ${missing.join(",")}` },
+          { status: 400 },
+        );
+      }
+      prompts = prompts.filter((p) => only.includes(p.prompt_key));
+      console.log(`[dispatch] run_id=${runId} 質問を指定: ${only.join(",")}`);
+    }
+
     if (prompts.length === 0) {
       console.log(`[dispatch] run_id=${runId} 質問が0件のため終了`);
       return Response.json({ ok: true, tasks: 0 });

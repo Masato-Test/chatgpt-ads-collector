@@ -4,11 +4,14 @@
 
 | 項目 | 状態 | 備考 |
 |------|------|------|
-| 直近の完了タスク | collector の新規作成（dispatch / webhook / recover） | `npm run build` 成功。ローカルで 401（CRON_SECRET 無し・不一致、Webhook の secret 無し・不一致）を確認 |
+| 直近の完了タスク | collector の新規作成（dispatch / webhook / recover）、dispatch の質問指定 | `npm run build` 成功。ローカルで 401（CRON_SECRET 無し・不一致、Webhook の secret 無し・不一致）を確認 |
 | cloro API の確認 | 完了 | 2問セットを非同期で送ったときの response が配列になるかはドキュメントに記載なし。1回目の収集テストで確認する |
-| 次にやるべきこと | 1. 環境変数の設定（Vercel） | INGEST_TOKEN 以外が未設定 |
-| | 2. 質問データの初期登録（console 側） | |
-| | 3. cloro 実呼び出しでの1回目の収集テスト | まず質問1件（6クレジット）で response の形を確認 |
+| 環境変数の設定（Vercel） | 完了 | 5つを Production・Preview に設定し、本番を再デプロイ |
+| 質問データ（console 側） | 登録済み | 23問すべて active。category はすべて空 |
+| dispatch の質問指定（`?prompt_key=`） | 完了 | 1問だけで収集テストするため |
+| 次にやるべきこと | 1. cloro 実呼び出しでの1回目の収集テスト | `?prompt_key=B1_X` で1問（6クレジット）。response が1問ごとの配列かを確認 |
+| | 2. 毎日の自動収集（10:00）の結果確認 | 23問×6＝138クレジット/日 |
+| | 3. 質問の category の登録（console 側） | 空のままだと画面のカテゴリ列・絞り込みが空 |
 | | 4. PCのタスクスケジューラの停止（移行確認後） | |
 
 ## 作業ログ
@@ -24,3 +27,8 @@
 - README、docs/spec.md を作成。console の ADR 0002・0003 を docs/adr/ にコピー
 - 確認: `npm run build` 成功。ローカルの curl で cron 2本と Webhook の 401、Webhook の 400（run_id 不正）・FAILED 時の 200 を確認
 - コミット: `feat: cloroの非同期方式でChatGPT広告を収集しconsoleへ送るcollectorを新規作成`
+- push 後、本番デプロイ Ready を確認（info@netpr.biz / masato-test）。本番でも cron・Webhook の 401 を確認
+- 環境変数5つ（INGEST_TOKEN・CONSOLE_URL・CLORO_API_KEY・CRON_SECRET・CLORO_WEBHOOK_SECRET）の設定を確認し、反映のため本番を再デプロイ
+- console の質問は23問登録済み・すべて active であることを確認（category は空）
+- 1問だけで収集テストできるよう、dispatch に `?prompt_key=`（カンマ区切り）を追加。console の質問の active は変えない
+- コミット: `feat: dispatchで質問を指定して依頼できるようにする`

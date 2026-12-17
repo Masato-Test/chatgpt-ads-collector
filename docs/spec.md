@@ -43,6 +43,8 @@ cloro（ChatGPT の回答を取得する外部サービス）の非同期方式�
 1. 認証（3章）
 2. `run_id` を日本時間の現在時刻で作る
 3. console の `GET /api/ingest/prompts` で質問一覧（`active=true` のもの）を取得。**0件なら** ログを出して `{ "ok": true, "tasks": 0 }` で終了
+   - URL に `?prompt_key=B1_X`（カンマ区切りで複数可）がある場合は、その質問だけを対象にする（手動テスト用。Vercel Cron は付けないので全問）
+   - 指定した `prompt_key` が有効な質問一覧に1つでも無い場合は、何も依頼せず **400** と `{ "ok": false, "error": "有効な質問に見つかりません: …" }`
 4. 質問ごとに cloro に非同期の依頼を出す。**同時に出すのは5件まで**
    - Webhook URL: `https://{VERCEL_PROJECT_PRODUCTION_URL}/api/webhook/cloro?run_id=..&prompt_key=..&secret={CLORO_WEBHOOK_SECRET}`
    - `idempotencyKey`: `{run_id}__{prompt_key}`（同じ実行で同じ質問を二重に依頼しないため。cloro が 409 を返した場合は既存のタスクIDを使う）
