@@ -1,8 +1,8 @@
 import { isCronAuthorized, unauthorized } from "@/lib/auth";
 import { createTask } from "@/lib/cloro";
-import { getPrompts, postTasks, type TasksBody } from "@/lib/console";
+import { getPrompts, getRunHour, postTasks, type TasksBody } from "@/lib/console";
 import { requireEnv } from "@/lib/env";
-import { errorMessage, KEY_PATTERN, makeRunId, mapLimit } from "@/lib/util";
+import { errorMessage, jstHour, KEY_PATTERN, makeRunId, mapLimit } from "@/lib/util";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -10,19 +10,37 @@ export const maxDuration = 300;
 /** cloro へ同時に出す依頼の上限 */
 const CONCURRENCY = 5;
 
-/** 実行の開始: console の質問ごとに cloro へ非同期の依頼を出し、依頼できた分を console に記録する */
+/**
+ * 実行の開始: console の質問ごとに cloro へ非同期の依頼を出し、依頼できた分を console に記録する。
+ * Vercel Cron は毎時0分に呼ぶ。console の全体設定（毎日の収集の時刻）と今の時（日本時間）が一致したときだけ依頼する。
+ * 手動実行（?prompt_key= または ?force=1）は時刻の設定に関係なく依頼する。
+ */
 export async function GET(req: Request) {
   if (!isCronAuthorized(req)) return unauthorized();
 
   try {
-    const runId = makeRunId();
-    let prompts = await getPrompts();
-
+    const sp = new URL(req.url).searchParams;
     // ?prompt_key=B1_X（カンマ区切りで複数可）を付けると、その質問だけを依頼する（テスト用）。cron は付けないので全問
-    const only = (new URL(req.url).searchParams.get("prompt_key") ?? "")
+    const only = (sp.get("prompt_key") ?? "")
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+    const manual = only.length > 0 || sp.get("force") === "1";
+
+    const now = new Date();
+    let runId = makeRunId(now);
+    if (!manual) {
+      const runHour = await getRunHour();
+      const hour = jstHour(now);
+      if (runHour === null || runHour !== hour) {
+        // 毎時呼ばれるので、時刻が違うときはログを出さずに終わる
+        return Response.json({ ok: true, skipped: runHour === null ? "自動収集は停止中" : `実行時刻は ${runHour}:00（今は ${hour} 時台）` });
+      }
+      // 定時の実行は run_id の分を 00 にそろえる。同じ時台に二重に呼ばれても idempotencyKey が同じになり、cloro に二重に依頼しない
+      runId = `${runId.slice(0, 11)}00`;
+    }
+    let prompts = await getPrompts();
+
     if (only.length > 0) {
       const missing = only.filter((k) => !prompts.some((p) => p.prompt_key === k));
       if (missing.length > 0) {

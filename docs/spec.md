@@ -1,7 +1,7 @@
 # chatgpt-ads-collector 仕様書
 
 - 最終更新: 2026-12-17
-- 関連: [ADR-0002](adr/0002-dedicated-vercel-and-github-account.md) / [ADR-0003](adr/0003-cloro-async-webhook.md)（いずれも原本は chatgpt-ads-console）。質問の管理は console の ADR-0004
+- 関連: [ADR-0002](adr/0002-dedicated-vercel-and-github-account.md) / [ADR-0003](adr/0003-cloro-async-webhook.md)（いずれも原本は chatgpt-ads-console）。質問の管理は console の ADR-0004、収集の時刻は [ADR-0005](adr/0005-run-hour-setting.md)
 
 ## 1. 概要
 
@@ -35,24 +35,28 @@ cloro（ChatGPT の回答を取得する外部サービス）の非同期方式�
 
 ### 4.1 実行の開始（GET `/api/cron/dispatch`）
 
-- Vercel Cron で **毎日 UTC 1:00（日本時間 10:00）** に実行（`vercel.json`。時刻は仮）
+- Vercel Cron で **毎時0分** に呼ばれる（`vercel.json` の `0 * * * *`）。実際に依頼するのは、console の管理画面で設定した「毎日の収集の時刻」（日本時間の「時」）と今の時が一致したときだけ（ADR-0005）
 - 関数の実行時間の上限は 300 秒（`maxDuration = 300`）
 
 処理:
 
 1. 認証（3章）
-2. `run_id` を日本時間の現在時刻で作る
-3. console の `GET /api/ingest/prompts` で質問一覧（`active=true` で、属する監視対象が停止中でないもの）を取得。**0件なら** ログを出して `{ "ok": true, "tasks": 0 }` で終了
+2. 時刻の確認（手動実行＝`?prompt_key=` または `?force=1` がある場合は飛ばす）
+   - console の `GET /api/ingest/settings` で `run_hour_jst` を取得
+   - `null`（停止中）なら何もせず `{ "ok": true, "skipped": "自動収集は停止中" }`
+   - 今の日本時間の「時」と違えば何もせず `{ "ok": true, "skipped": "実行時刻は N:00（今は M 時台）" }`（毎時呼ばれるのでログは出さない）
+3. `run_id` を日本時間の現在時刻で作る。定時の実行では分を `00` にそろえる（例: `20261218_1000`）。同じ時台に二重に呼ばれても idempotencyKey が同じになり、cloro に二重に依頼しない
+4. console の `GET /api/ingest/prompts` で質問一覧（`active=true` で、属する監視対象が停止中でないもの）を取得。**0件なら** ログを出して `{ "ok": true, "tasks": 0 }` で終了
    - URL に `?prompt_key=B1_X`（カンマ区切りで複数可）がある場合は、その質問だけを対象にする（手動テスト用。Vercel Cron は付けないので全問）
    - 指定した `prompt_key` が有効な質問一覧に1つでも無い場合は、何も依頼せず **400** と `{ "ok": false, "error": "有効な質問に見つかりません: …" }`
-4. 質問ごとに cloro に非同期の依頼を出す。**同時に出すのは5件まで**
+5. 質問ごとに cloro に非同期の依頼を出す。**同時に出すのは5件まで**
    - Webhook URL: `https://{VERCEL_PROJECT_PRODUCTION_URL}/api/webhook/cloro?run_id=..&prompt_key=..&secret={CLORO_WEBHOOK_SECRET}`
    - `idempotencyKey`: `{run_id}__{prompt_key}`（同じ実行で同じ質問を二重に依頼しないため。cloro が 409 を返した場合は既存のタスクIDを使う）
    - turn1・turn2 のどちらかが空の場合は、空でない方だけを送る。両方空なら依頼失敗
    - `prompt_key` が英数字・`_`・`-` の1〜100文字でない場合は依頼失敗
-5. 依頼に失敗した質問はログ（`[dispatch] ... 依頼に失敗`）を出して残りを続ける。失敗分は console に登録しない
-6. 依頼できた分（1件以上）を console の `POST /api/ingest/tasks` に送る。このとき質問ごとに **依頼で送った turn1・turn2**（前後の空白を除いたもの。空なら null）も送る。console はこれを回答ごとに記録するので、後で管理画面で文言を直しても、その回に送った文言が残る
-7. 応答: `{ "ok": true, "run_id": "…", "requested": 依頼できた件数, "failed": 失敗件数 }`
+6. 依頼に失敗した質問はログ（`[dispatch] ... 依頼に失敗`）を出して残りを続ける。失敗分は console に登録しない
+7. 依頼できた分（1件以上）を console の `POST /api/ingest/tasks` に送る。このとき質問ごとに **依頼で送った turn1・turn2**（前後の空白を除いたもの。空なら null）も送る。console はこれを回答ごとに記録するので、後で管理画面で文言を直しても、その回に送った文言が残る
+8. 応答: `{ "ok": true, "run_id": "…", "requested": 依頼できた件数, "failed": 失敗件数 }`
 
 エラー時:
 
@@ -133,6 +137,7 @@ cloro はタスクが **COMPLETED または FAILED** になったときに、タ
 
 | いつ | API | 本文 |
 |------|------|------|
+| dispatch の起動時（毎時） | GET `/api/ingest/settings` | — |
 | dispatch の開始時 | GET `/api/ingest/prompts` | — |
 | dispatch の依頼後 | POST `/api/ingest/tasks` | `{ run_id, ui: "normal", source: "collector", tasks: [{ prompt_key, cloro_task_id, turn1, turn2 }] }` |
 | Webhook・回収で結果を得たとき | POST `/api/ingest/cloro` | `{ run_id, ui: "normal", source: "collector", prompt: {質問の全項目}, result: cloro の response }`。console は登録済みの質問を `prompt` で上書きしない |
@@ -162,4 +167,4 @@ cloro はタスクが **COMPLETED または FAILED** になったときに、タ
 - 2問セットを非同期で依頼したときの `response` は、1問ごとに1要素の配列（1問目・2問目の順）で返ることを 2026-12-17 の実呼び出し（run_id `20261217_1540`、B1_X）で確認済み。各要素は `model`・`text`・`sources`・`entities`・`ads`・`citationPills` などを持つ
 - `model` は cloro から `null` で返ることがある（上の実呼び出しでも2問とも null）。その場合 console の `responses.model` も空になる
 - ChatGPT は毎回広告を出すわけではない。広告0件の回答も正常な結果として console に保存される
-- 実行は毎日1回。cron の時刻の変更は `vercel.json` を変えてデプロイする
+- 自動の実行は毎日1回で、時刻は1時間単位。変更は console の管理画面で行う（`vercel.json` の変更は不要）。時刻を変えた当日に、次の設定時刻が来ればもう1回実行される

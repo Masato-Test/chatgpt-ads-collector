@@ -11,6 +11,11 @@ export function makeRunId(now: Date = new Date()): string {
   );
 }
 
+/** 日本時間の現在の「時」（0〜23） */
+export function jstHour(now: Date = new Date()): number {
+  return new Date(now.getTime() + 9 * 60 * 60 * 1000).getUTCHours();
+}
+
 /** items を最大 limit 件ずつ並行して処理する。1件の例外は結果の error に入れ、全体は止めない */
 export async function mapLimit<T, R>(
   items: T[],
