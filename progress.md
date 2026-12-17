@@ -5,14 +5,14 @@
 | 項目 | 状態 | 備考 |
 |------|------|------|
 | 直近の完了タスク | collector の新規作成（dispatch / webhook / recover）、dispatch の質問指定 | `npm run build` 成功。ローカルで 401（CRON_SECRET 無し・不一致、Webhook の secret 無し・不一致）を確認 |
-| cloro API の確認 | 完了 | 2問セットを非同期で送ったときの response が配列になるかはドキュメントに記載なし。1回目の収集テストで確認する |
+| cloro API の確認 | 完了 | 2問セットの非同期の response は1問ごとの配列で返ることを実呼び出しで確認 |
+| 1回目の収集テスト（1問） | 完了 | run_id 20261217_1540・B1_X。依頼から約1分で Webhook → console に保存（received）。この回は広告0件、model は null |
 | 環境変数の設定（Vercel） | 完了 | 5つを Production・Preview に設定し、本番を再デプロイ |
 | 質問データ（console 側） | 登録済み | 23問すべて active。category はすべて空 |
 | dispatch の質問指定（`?prompt_key=`） | 完了 | 1問だけで収集テストするため |
-| 次にやるべきこと | 1. cloro 実呼び出しでの1回目の収集テスト | `?prompt_key=B1_X` で1問（6クレジット）。response が1問ごとの配列かを確認 |
-| | 2. 毎日の自動収集（10:00）の結果確認 | 23問×6＝138クレジット/日 |
-| | 3. 質問の category の登録（console 側） | 空のままだと画面のカテゴリ列・絞り込みが空 |
-| | 4. PCのタスクスケジューラの停止（移行確認後） | |
+| 次にやるべきこと | 1. 毎日の自動収集（10:00）の結果確認 | 23問×6＝138クレジット/日。広告が出た回答が console の画面に表示されるか |
+| | 2. 質問の category の登録（console 側） | 空のままだと画面のカテゴリ列・絞り込みが空 |
+| | 3. PCのタスクスケジューラの停止（移行確認後） | |
 
 ## 作業ログ
 
@@ -32,3 +32,8 @@
 - console の質問は23問登録済み・すべて active であることを確認（category は空）
 - 1問だけで収集テストできるよう、dispatch に `?prompt_key=`（カンマ区切り）を追加。console の質問の active は変えない
 - コミット: `feat: dispatchで質問を指定して依頼できるようにする`
+- 1問の収集テスト（`?prompt_key=B1_X`、6クレジット）。run_id 20261217_1540。15:40:56 に依頼、15:41:54 に Webhook 経由で console に保存（tasks は received）
+  - 生 JSON（console の非公開 Blob `raw/20261217_1540/B1_X.json`）を確認し、response が1問ごとの2要素の配列であることを確認。console の期待する形と一致
+  - この回は2問とも `ads: []`（広告0件）、`model` は null
+- docs/spec.md の制限事項を確認結果に合わせて更新
+- コミット: `docs: cloroの非同期の結果が1問ごとの配列で返ることを確認`
