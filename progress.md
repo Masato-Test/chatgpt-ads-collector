@@ -10,7 +10,7 @@
 | 環境変数の設定（Vercel） | 完了 | 5つを Production・Preview に設定し、本番を再デプロイ |
 | 質問データ（console 側） | 登録済み | 23問すべて active。category はすべて空 |
 | dispatch の質問指定（`?prompt_key=`） | 完了 | 1問だけで収集テストするため |
-| 送った文言を console に記録 | 実装済み・本番未反映 | dispatch が tasks に turn1・turn2 を付けて送る。console のプロンプト管理（ADR-0004）と同時に反映 |
+| 送った文言を console に記録 | 本番反映済み | dispatch が tasks に turn1・turn2 を付けて送る。console のプロンプト管理（ADR-0004）と同時に反映 |
 | 次にやるべきこと | 1. 毎日の自動収集（10:00）の結果確認 | 23問×6＝138クレジット/日。広告が出た回答が console の画面に表示されるか |
 | | 2. 質問の category の登録（console の管理画面 `/admin/targets`） | 空のままだと画面のカテゴリ列・絞り込みが空 |
 | | 3. PCのタスクスケジューラの停止（移行確認後） | |
@@ -40,3 +40,4 @@
 - コミット: `docs: cloroの非同期の結果が1問ごとの配列で返ることを確認`
 - console にプロンプト管理（`/admin/targets`）を作るのに合わせて、dispatch が `POST /api/ingest/tasks` に依頼で送った turn1・turn2 を付けるよう変更（後で文言を直しても、その回に送った文言が console に残る）。docs/spec.md を更新
 - 確認: `npm run build` 成功
+- コミット: `feat: 依頼で送った質問の文言をconsoleに記録する`。本番デプロイ Ready。次回の dispatch から tasks に文言が入る
