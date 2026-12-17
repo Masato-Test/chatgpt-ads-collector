@@ -45,3 +45,4 @@
 - dispatch の cron を毎時0分（`0 * * * *`）に変え、console の `GET /api/ingest/settings` の時刻と今の時（日本時間）が一致した時だけ依頼するよう変更（ADR-0005 を console からコピー）。定時の run_id は分を 00 にそろえる。手動実行は `?force=1` または `?prompt_key=`
 - 確認: `npm run build` 成功。ローカルで模擬 console を使い、時刻が違う・停止中は skipped、時刻が一致・force=1 は依頼へ進む、認証なしは 401 を確認
 - console で N・B の9問に Y型を追加（有効32問）。毎日の収集は 23問×6＝138 → 32問×6＝192 クレジット/日
+- 収集の時刻を複数に対応: console の `run_hours_jst`（配列）のどれかと今の時が一致したら依頼。ローカルの模擬 console で、一致しない・空（停止）は skipped、どれかと一致すれば依頼へ進むことを確認。`npm run build` 成功
