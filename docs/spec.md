@@ -35,17 +35,17 @@ cloro（ChatGPT の回答を取得する外部サービス）の非同期方式�
 
 ### 4.1 実行の開始（GET `/api/cron/dispatch`）
 
-- Vercel Cron で **毎時0分** に呼ばれる（`vercel.json` の `0 * * * *`）。実際に依頼するのは、console の管理画面で設定した「毎日の収集の時刻」（日本時間の「時」。1日に複数回登録できる）のどれかと今の時が一致したときだけ（ADR-0005）
+- Vercel Cron で **毎時0分と30分** に呼ばれる（`vercel.json` の `*/30 * * * *`）。実際に依頼するのは、console の管理画面で設定した今日の収集の時刻（曜日ごと、または今日だけの設定。日本時間）のどれかと、今の30分の枠が一致したときだけ（ADR-0005、console の ADR-0008）
 - 関数の実行時間の上限は 300 秒（`maxDuration = 300`）
 
 処理:
 
 1. 認証（3章）
 2. 時刻の確認（手動実行＝`?prompt_key=` または `?force=1` がある場合は飛ばす）
-   - console の `GET /api/ingest/settings` で `run_hours_jst`（今日の曜日の時刻の配列。曜日の判定は console が行う）を取得
+   - console の `GET /api/ingest/settings` で `run_times_jst`（今日の時刻 "HH:MM" の配列。曜日と日付の判定は console が行う）を取得。形が不正なら 500 で終わり、依頼しない
    - 空の配列（停止中、または今日は収集しない曜日）なら何もせず `{ "ok": true, "skipped": "今日は収集の時刻がない（または停止中）" }`
-   - 今の日本時間の「時」がどれとも違えば何もせず `{ "ok": true, "skipped": "実行時刻は 10:00・15:00（今は M 時台）" }`（毎時呼ばれるのでログは出さない）
-3. `run_id` を日本時間の現在時刻で作る。定時の実行では分を `00` にそろえる（例: `20261218_1000`）。同じ時台に二重に呼ばれても idempotencyKey が同じになり、cloro に二重に依頼しない
+   - 今の日本時間を30分単位に切り下げた時刻がどれとも違えば何もせず `{ "ok": true, "skipped": "今日の実行時刻は 10:00・15:00（今は HH:MM の枠）" }`（30分ごとに呼ばれるのでログは出さない）
+3. `run_id` を日本時間の現在時刻で作る。定時の実行では分を `00` か `30` にそろえる（例: `20261218_1000`）。同じ30分の枠で二重に呼ばれても idempotencyKey が同じになり、cloro に二重に依頼しない
 4. console の `GET /api/ingest/prompts` で質問一覧（`active=true` で、属する監視対象が停止中でないもの）を取得。**0件なら** ログを出して `{ "ok": true, "tasks": 0 }` で終了
    - URL に `?prompt_key=B1_X`（カンマ区切りで複数可）がある場合は、その質問だけを対象にする（手動テスト用。Vercel Cron は付けないので全問）
    - 指定した `prompt_key` が有効な質問一覧に1つでも無い場合は、何も依頼せず **400** と `{ "ok": false, "error": "有効な質問に見つかりません: …" }`
@@ -137,7 +137,7 @@ cloro はタスクが **COMPLETED または FAILED** になったときに、タ
 
 | いつ | API | 本文 |
 |------|------|------|
-| dispatch の起動時（毎時） | GET `/api/ingest/settings` | — |
+| dispatch の起動時（30分ごと） | GET `/api/ingest/settings` | — |
 | dispatch の開始時 | GET `/api/ingest/prompts` | — |
 | dispatch の依頼後 | POST `/api/ingest/tasks` | `{ run_id, ui: "normal", source: "collector", tasks: [{ prompt_key, cloro_task_id, turn1, turn2 }] }` |
 | Webhook・回収で結果を得たとき | POST `/api/ingest/cloro` | `{ run_id, ui: "normal", source: "collector", prompt: {質問の全項目}, result: cloro の response }`。console は登録済みの質問を `prompt` で上書きしない |

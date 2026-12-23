@@ -47,3 +47,4 @@
 - console で N・B の9問に Y型を追加（有効32問）。毎日の収集は 23問×6＝138 → 32問×6＝192 クレジット/日
 - 収集の時刻を複数に対応: console の `run_hours_jst`（配列）のどれかと今の時が一致したら依頼。ローカルの模擬 console で、一致しない・空（停止）は skipped、どれかと一致すれば依頼へ進むことを確認。`npm run build` 成功
 - 2026-12-23: console の収集の時刻が曜日ごとの設定になった（console の ADR-0008）。`run_hours_jst` は今日の曜日の時刻になり、処理は変更なし。空の配列のときの skipped の文言と説明だけを直した。`npm run build` 成功
+- 2026-12-23: 30分単位の収集に対応。dispatch の cron を30分ごとにし、console の `run_times_jst`（今日の時刻）と今の30分の枠が一致したら依頼する。定時の run_id の分は 00 か 30。ローカルの模擬 console で、空・別の枠は skipped、一致で依頼へ進む、不正な形は 500、認証なしは 401 を確認（cloro は呼んでいない）。`npm run build` 成功

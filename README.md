@@ -14,7 +14,7 @@ DB は持たない。データの保存・表示は console が担当する。
 
 | パス | 役割 | 実行のきっかけ |
 |------|------|------|
-| `GET /api/cron/dispatch` | 質問ごとに cloro へ非同期の依頼を出し、console に記録 | Vercel Cron 毎時0分（console で設定した時刻のときだけ依頼。初期値 10:00） |
+| `GET /api/cron/dispatch` | 質問ごとに cloro へ非同期の依頼を出し、console に記録 | Vercel Cron 30分ごと（console で設定した時刻のときだけ依頼。初期値 10:00） |
 | `POST /api/webhook/cloro` | cloro から結果を受け取り console に送る | cloro の Webhook |
 | `GET /api/cron/recover` | Webhook が届かなかった分を cloro に問い合わせて回収 | Vercel Cron 30分ごと |
 
@@ -42,7 +42,7 @@ DB は持たない。データの保存・表示は console が担当する。
 
 **console の管理画面（プロンプト管理 `/admin/targets`）の「毎日の収集の時刻」で変える。** push やデプロイは不要（ADR-0005）。
 
-- dispatch は Vercel Cron で毎時0分に呼ばれ（`vercel.json` の `0 * * * *`）、設定した時刻（日本時間。1日に複数回登録できる）のどれかと今の時が一致したときだけ依頼する。それ以外の時は何もせずに終わる
+- dispatch は Vercel Cron で毎時0分と30分に呼ばれ（`vercel.json` の `*/30 * * * *`）、設定した今日の時刻（日本時間。曜日ごと、または今日だけの設定）のどれかと今の30分の枠が一致したときだけ依頼する。それ以外の時は何もせずに終わる
 - 時刻は管理画面の「＋ 追加」で増やし、「×」で消す。すべて消すと自動の収集をしない（手動実行はできる）
 - 定時の `run_id` は分を `00` にそろえる（例: `20261218_1000`）
 

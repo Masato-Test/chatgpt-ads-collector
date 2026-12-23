@@ -3,7 +3,7 @@
   "framework": "nextjs",
   "regions": ["sin1"],
   "crons": [
-    { "path": "/api/cron/dispatch", "schedule": "0 * * * *" },
+    { "path": "/api/cron/dispatch", "schedule": "*/30 * * * *" },
     { "path": "/api/cron/recover",  "schedule": "*/30 * * * *" }
   ]
 }

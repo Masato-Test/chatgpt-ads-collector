@@ -1,8 +1,8 @@
 import { isCronAuthorized, unauthorized } from "@/lib/auth";
 import { createTask } from "@/lib/cloro";
-import { getPrompts, getRunHours, postTasks, type TasksBody } from "@/lib/console";
+import { getPrompts, getRunTimes, postTasks, type TasksBody } from "@/lib/console";
 import { requireEnv } from "@/lib/env";
-import { errorMessage, jstHour, KEY_PATTERN, makeRunId, mapLimit } from "@/lib/util";
+import { errorMessage, jstSlot, KEY_PATTERN, makeRunId, mapLimit } from "@/lib/util";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -12,7 +12,7 @@ const CONCURRENCY = 5;
 
 /**
  * 実行の開始: console の質問ごとに cloro へ非同期の依頼を出し、依頼できた分を console に記録する。
- * Vercel Cron は毎時0分に呼ぶ。console の全体設定（今日の曜日の収集の時刻。複数可）のどれかと今の時（日本時間）が一致したときだけ依頼する。
+ * Vercel Cron は毎時0分と30分に呼ぶ。console の全体設定（今日の収集の時刻。複数可）のどれかと今の時（日本時間）が一致したときだけ依頼する。
  * 手動実行（?prompt_key= または ?force=1）は時刻の設定に関係なく依頼する。
  */
 export async function GET(req: Request) {
@@ -30,20 +30,20 @@ export async function GET(req: Request) {
     const now = new Date();
     let runId = makeRunId(now);
     if (!manual) {
-      const runHours = await getRunHours();
-      const hour = jstHour(now);
-      if (!runHours.includes(hour)) {
-        // 毎時呼ばれるので、時刻が違うときはログを出さずに終わる
+      const runTimes = await getRunTimes();
+      const slot = jstSlot(now);
+      if (!runTimes.includes(slot)) {
+        // 30分ごとに呼ばれるので、時刻が違うときはログを出さずに終わる
         return Response.json({
           ok: true,
           skipped:
-            runHours.length === 0
+            runTimes.length === 0
               ? "今日は収集の時刻がない（または停止中）"
-              : `実行時刻は ${runHours.map((h) => `${h}:00`).join("・")}（今は ${hour} 時台）`,
+              : `今日の実行時刻は ${runTimes.join("・")}（今は ${slot} の枠）`,
         });
       }
-      // 定時の実行は run_id の分を 00 にそろえる。同じ時台に二重に呼ばれても idempotencyKey が同じになり、cloro に二重に依頼しない
-      runId = `${runId.slice(0, 11)}00`;
+      // 定時の実行は run_id の分を 00 か 30 にそろえる。同じ30分の枠で二重に呼ばれても idempotencyKey が同じになり、cloro に二重に依頼しない
+      runId = `${runId.slice(0, 11)}${slot.slice(3)}`;
     }
     let prompts = await getPrompts();
 

@@ -63,14 +63,14 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
   }
 }
 
-/** 全体設定。今日（日本時間）の曜日に収集を始める「時」（0〜23）の配列。空の配列は、停止中か今日は収集しない曜日 */
-export async function getRunHours(): Promise<number[]> {
-  const data = await call<{ run_hours_jst?: unknown }>("GET", "/api/ingest/settings");
-  const hours = data.run_hours_jst;
-  if (Array.isArray(hours) && hours.every((h) => typeof h === "number" && Number.isInteger(h) && h >= 0 && h <= 23)) {
-    return hours as number[];
+/** 全体設定。今日（日本時間）に収集を始める時刻（"HH:MM"。分は 00 か 30）の配列。空の配列は、停止中か今日は収集しない日 */
+export async function getRunTimes(): Promise<string[]> {
+  const data = await call<{ run_times_jst?: unknown }>("GET", "/api/ingest/settings");
+  const times = data.run_times_jst;
+  if (Array.isArray(times) && times.every((t) => typeof t === "string" && /^([01]\d|2[0-3]):(00|30)$/.test(t))) {
+    return times as string[];
   }
-  throw new Error(`console の run_hours_jst が不正です: ${JSON.stringify(hours)}`);
+  throw new Error(`console の run_times_jst が不正です: ${JSON.stringify(times)}`);
 }
 
 export async function getPrompts(): Promise<Prompt[]> {

@@ -11,9 +11,10 @@ export function makeRunId(now: Date = new Date()): string {
   );
 }
 
-/** 日本時間の現在の「時」（0〜23） */
-export function jstHour(now: Date = new Date()): number {
-  return new Date(now.getTime() + 9 * 60 * 60 * 1000).getUTCHours();
+/** 日本時間の現在時刻を30分単位に切り下げた "HH:MM"（例: 11:34 → "11:30"） */
+export function jstSlot(now: Date = new Date()): string {
+  const jst = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  return `${String(jst.getUTCHours()).padStart(2, "0")}:${jst.getUTCMinutes() < 30 ? "00" : "30"}`;
 }
 
 /** items を最大 limit 件ずつ並行して処理する。1件の例外は結果の error に入れ、全体は止めない */
