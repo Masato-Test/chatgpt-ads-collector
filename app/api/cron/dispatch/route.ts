@@ -12,7 +12,7 @@ const CONCURRENCY = 5;
 
 /**
  * 実行の開始: console の質問ごとに cloro へ非同期の依頼を出し、依頼できた分を console に記録する。
- * Vercel Cron は毎時0分に呼ぶ。console の全体設定（毎日の収集の時刻。複数可）のどれかと今の時（日本時間）が一致したときだけ依頼する。
+ * Vercel Cron は毎時0分に呼ぶ。console の全体設定（今日の曜日の収集の時刻。複数可）のどれかと今の時（日本時間）が一致したときだけ依頼する。
  * 手動実行（?prompt_key= または ?force=1）は時刻の設定に関係なく依頼する。
  */
 export async function GET(req: Request) {
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
           ok: true,
           skipped:
             runHours.length === 0
-              ? "自動収集は停止中"
+              ? "今日は収集の時刻がない（または停止中）"
               : `実行時刻は ${runHours.map((h) => `${h}:00`).join("・")}（今は ${hour} 時台）`,
         });
       }

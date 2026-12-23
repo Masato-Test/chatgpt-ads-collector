@@ -46,3 +46,4 @@
 - 確認: `npm run build` 成功。ローカルで模擬 console を使い、時刻が違う・停止中は skipped、時刻が一致・force=1 は依頼へ進む、認証なしは 401 を確認
 - console で N・B の9問に Y型を追加（有効32問）。毎日の収集は 23問×6＝138 → 32問×6＝192 クレジット/日
 - 収集の時刻を複数に対応: console の `run_hours_jst`（配列）のどれかと今の時が一致したら依頼。ローカルの模擬 console で、一致しない・空（停止）は skipped、どれかと一致すれば依頼へ進むことを確認。`npm run build` 成功
+- 2026-12-23: console の収集の時刻が曜日ごとの設定になった（console の ADR-0008）。`run_hours_jst` は今日の曜日の時刻になり、処理は変更なし。空の配列のときの skipped の文言と説明だけを直した。`npm run build` 成功

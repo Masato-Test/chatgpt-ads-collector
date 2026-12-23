@@ -42,8 +42,8 @@ cloro（ChatGPT の回答を取得する外部サービス）の非同期方式�
 
 1. 認証（3章）
 2. 時刻の確認（手動実行＝`?prompt_key=` または `?force=1` がある場合は飛ばす）
-   - console の `GET /api/ingest/settings` で `run_hours_jst`（時刻の配列）を取得
-   - 空の配列（停止中）なら何もせず `{ "ok": true, "skipped": "自動収集は停止中" }`
+   - console の `GET /api/ingest/settings` で `run_hours_jst`（今日の曜日の時刻の配列。曜日の判定は console が行う）を取得
+   - 空の配列（停止中、または今日は収集しない曜日）なら何もせず `{ "ok": true, "skipped": "今日は収集の時刻がない（または停止中）" }`
    - 今の日本時間の「時」がどれとも違えば何もせず `{ "ok": true, "skipped": "実行時刻は 10:00・15:00（今は M 時台）" }`（毎時呼ばれるのでログは出さない）
 3. `run_id` を日本時間の現在時刻で作る。定時の実行では分を `00` にそろえる（例: `20261218_1000`）。同じ時台に二重に呼ばれても idempotencyKey が同じになり、cloro に二重に依頼しない
 4. console の `GET /api/ingest/prompts` で質問一覧（`active=true` で、属する監視対象が停止中でないもの）を取得。**0件なら** ログを出して `{ "ok": true, "tasks": 0 }` で終了

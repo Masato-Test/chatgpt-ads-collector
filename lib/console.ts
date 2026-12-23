@@ -63,7 +63,7 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown): Pr
   }
 }
 
-/** 全体設定。毎日の収集を始める日本時間の「時」（0〜23）の配列。空の配列は停止中 */
+/** 全体設定。今日（日本時間）の曜日に収集を始める「時」（0〜23）の配列。空の配列は、停止中か今日は収集しない曜日 */
 export async function getRunHours(): Promise<number[]> {
   const data = await call<{ run_hours_jst?: unknown }>("GET", "/api/ingest/settings");
   const hours = data.run_hours_jst;
